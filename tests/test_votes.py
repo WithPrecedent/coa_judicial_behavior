@@ -127,6 +127,19 @@ def test_code_district_judge(roster: courtpy.judges.Roster) -> None:
     sat = cases.iloc[[0]].assign(judge_nid2 = 301)
     assert votes.CodeDistrictJudge().munge(
         sat, roster = roster)['district_judge_nid'].isna().all()
+    # Without a name in the opinion, the judge of the district docket's
+    # initials, and then the judge that the docket names.
+    docketed = cases.assign(
+        district_judges = [None, None, None, ['NOBODY HERE'], [], []],
+        lower_docket_initials_judge = [
+            'Dana P. Woods', None, None, None, None, None],
+        lower_docket_judge = [
+            'Thomas E. Lynch', 'Thomas E. Lynch', None, 'Dana P. Woods', None,
+            None])
+    found = votes.CodeDistrictJudge().munge(docketed, roster = roster)
+    assert found['district_judge_nid'].tolist()[:2] == [301, 304]
+    assert found['district_judge_nid'].isna().tolist()[2:] == [
+        True, False, True, True]
 
 
 def test_describe_panels() -> None:

@@ -59,8 +59,9 @@ The first run extracts every opinion of the twelve regional circuits since
 
 Every choice is a setting in `studies/judicial_behavior.toml`:
 
-* `method = "original"` follows each score's first article instead of the
-  2013 revision.
+* `method = "typology"` follows the 2013 article's Ideology Score instead
+  of the expected rates, and `method = "original"` follows each score's
+  first article.
 * `by = "year"` scores each year separately, as the studies scored 2008
   (with a lower `minimum`, such as 100, for small circuits).
 * `train` sets the votes that the scores come from, and so the votes they

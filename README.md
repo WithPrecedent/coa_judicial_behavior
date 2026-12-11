@@ -37,9 +37,11 @@ variables made from them) to every vote, for control and prediction.
 four together and sorted the judges into nine judging styles by Ward's
 cluster analysis of the scores: Trailblazing, Consensus Building, Stalwart,
 Regulating, Steadfast, Collegial, Incrementalist, Minimalist, and Error
-Correcting. This project follows the 2013 methods by default
-(`method = "typology"`), and each score's first article with
-`method = "original"`.
+Correcting. By default (`method = "expected"`), this project scores
+ideology by how far each judge's agreements with Republican and Democratic
+appointees depart from the rates expected of the judge, and follows the 2013
+methods otherwise. `method = "typology"` follows the 2013 methods
+throughout, and `method = "original"` each score's first article.
 
 ## Why use coa-judicial-behavior?
 
@@ -69,7 +71,7 @@ parties of the presidents who appointed them (such as "RR-D").
 
 | Score | Raw score |
 | --- | --- |
-| Ideology | Panel Score: rate of agreement with Republican-appointed copanelists less the rate with Democratic-appointed ones. District Score: the same for affirmances of district judges, weighting each standard of review by the inverse of its rate of reversal. |
+| Ideology | By default: +1 for each agreement with a Republican appointee and -1 for each with a Democratic appointee (copanelists by voting alike, district judges by affirming), less the points that the judge's expected rates of agreement give. The expected rates come from logits, for criminal and civil cases separately, on the standard of review, the super-panel, the issues, the judge, and the circuit. With `"typology"` or `"original"`: the Panel Score (rate of agreement with Republican-appointed copanelists less the rate with Democratic-appointed ones) and the District Score (the same for affirmances, weighting each standard of review by the inverse of its rate of reversal). |
 | Activism | Reversal rate under deferential standards less the reversal rate under de novo review. |
 | Partisanship | (Deferential reversal rate of district judges of the other party less that of the judge's own party) less (the same under nondeferential review). |
 | Independence | Rate of dissents plus rate of concurrences (the judge's own, and those against the judge's opinions) less the rates that a regression on the judge's distance from the circuit's mean ideology predicts. |
@@ -80,11 +82,11 @@ Then every score is adjusted, as the articles adjusted them:
 | --- | --- |
 | Case mix | Each rate is computed for criminal and civil cases separately and weighted by the average judge's shares. Thin cells fall back on the judge's rate in both kinds of cases, then on all judges'. |
 | Super-panel effects | The score that a blank-slate judge would have from the six alignments (RR-R, RR-D, DR-R, DR-D, DD-R, DD-D) that the judge happened to sit in is subtracted. |
-| Circuit | Judges who sat in more than one circuit are assumed to keep their traits. Their pooled score in each circuit, less their vote-weighted overall scores, is the circuit's differential, which is subtracted per judge (2010, 2011) or per vote (2012, 2013). |
+| Circuit | Judges who sat in more than one circuit are assumed to keep their traits. Their pooled score in each circuit, less their vote-weighted overall scores, is the circuit's differential, which is subtracted per judge (2010, 2011), per vote (2012, 2013), or in full by the judge's share of votes in each circuit (`"expected"`). |
 | Scale | The judges with at least 200 interactions (two copanelists and a district judge per vote) define the scales. Independence is put on a logarithmic scale first. |
 
 The [advanced user guide](https://WithPrecedent.github.io/coa_judicial_behavior/advanced)
-gives every formula, the differences between the two methods, and the few
+gives every formula, the differences between the three methods, and the few
 places where the articles left a choice open and how this project made it.
 
 ## The data
@@ -107,7 +109,7 @@ build the votes:
 
 | Technique | Adds |
 | --- | --- |
-| `code_district_judge` | The district judge, found among the district judges of the case's circuit who were serving that year (`district_judge`, `district_judge_nid`), with the party of the appointing president (`district_party`) and Judicial Common Space score (`district_jcs`). |
+| `code_district_judge` | The district judge, found among the district judges of the case's circuit who were serving that year (`district_judge`, `district_judge_nid`), with the party of the appointing president (`district_party`) and Judicial Common Space score (`district_jcs`). It tries the names that the opinion gives, and then, if courtpy's `add_district_docket` came first, the judge whose initials end the district docket number and the judge that CourtListener's district docket names. |
 | `code_review` | `review_standard`, `review_deferential`, `review_de_novo`, `review_has_standard`, `review_excluded` (habeas corpus and immigration), and `review_of_district`. |
 | `review_votes` | courtpy's table of votes (one row for each judge on each case, with `vote_reversal`, `judge_dissented`, `judge_concurred`, `judge_author`, and each judge's attributes), with the super-panel: `copanel`, `alignment`, `colleagues_republican`, `district_opposed`, and `panel_unanimous`. |
 | `score_judges` | The table of scores and the judging styles (see below), and the predictors on every vote. |
@@ -140,8 +142,8 @@ that need the district judge.
 | `judge_nid`, `judge`, `judge_party`, `circuit` | The judge, the party of the appointing president (-1 or 1), and the judge's home circuit. |
 | `votes`, `panel_interactions`, `district_interactions`, `interactions`, `traveling_votes`, `qualified` | How much the judge was observed, and whether the judge defines the scales (at least `minimum` interactions). |
 | `ideology`, `activism`, `partisanship`, `independence` | The four scores. `ideological` is the absolute Ideology Score. |
-| `ideology_panel`, `ideology_district`, `ideology_raw` | The Panel, District, and raw Ideology Scores. |
-| `{score}_raw`, `{score}_super_panel`, `{score}_circuit`, `{score}_adjusted` | Each step of the adjustments, for ideology, activism, and partisanship. |
+| `ideology_panel`, `ideology_district`, `ideology_raw` | The Panel, District, and raw Ideology Scores (with `"expected"`, the judge's points of agreement with copanelists, with district judges, and both). |
+| `{score}_raw`, `{score}_super_panel`, `{score}_circuit`, `{score}_adjusted` | Each step of the adjustments, for ideology, activism, and partisanship. With `"expected"`, `ideology_raw` is the judge's points of agreement and `ideology_super_panel` the points that the expected rates give. |
 | `dissent_rate`, `concurrence_rate`, `expected_dissent_rate`, `expected_concurrence_rate`, `independence_raw`, `independence_log` | The steps of the Independence Score. |
 | `cluster`, `style` | The judge's judging style. |
 

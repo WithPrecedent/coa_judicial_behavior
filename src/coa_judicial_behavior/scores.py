@@ -42,6 +42,24 @@ inverse of the rate of reversal under it (normalized to sum to one within
 each case type, which keeps the District Score on the scale of the Panel
 Score, as the 2010 article sought by halving its sum).
 
+With `method = "expected"` (the default), the Ideology Score instead
+measures how far a judge's agreements depart from what was expected of the
+judge. Each agreement with a judge appointed by a Republican is worth 1 and
+each with one appointed by a Democrat -1 (with a copanelist, by voting the
+same way; with the district judge, by affirming). The expected rate of each
+agreement comes from a logit, fitted to criminal and civil cases separately,
+on the standard of review, the super-panel (the parties of the copanelists
+and the district judge), the issues of the case, the judge's own readiness
+to reverse or disagree, and the circuit:
+
+    Ideology Deviation = sum over levels l of d(l) / (d(panel) + d(district))
+        * sum over t of share(t) * mean over the judge's interactions of
+        party * (Agree - ExpectedAgree)
+
+where `d(l)` is the rate of disagreement among all judges at each level.
+The baseline removes the effect of sitting with, and reviewing, more judges
+of one party than of the other.
+
 **Activism** is the difference between how often a judge reversed under
 deferential standards of review and under de novo review. The de novo rate
 is the baseline that removes reversals for ideological or other reasons, so
@@ -103,17 +121,18 @@ The adjustments:
   run from 0 to 100, and ideology from -100 (liberal) to 100
   (conservative). Independence is placed on a logarithmic scale first.
 
-The 2013 article revised the earlier methods. `method = "typology"` (the
-default) follows it, and `method = "original"` follows each score's first
-article:
+The 2013 article revised the earlier methods. `method = "typology"`
+follows it, `method = "original"` follows each score's first article, and
+`method = "expected"` (the default) follows the 2013 article except for the
+Ideology Score above and the circuit adjustment:
 
-| Choice | "original" | "typology" |
-| --- | --- | --- |
-| Panel and District Scores | Added (2010). | Weighted by the rate of disagreement at each level. |
-| Zero of the Ideology Score | The judge whose rank is the number of Democratic appointees (2010). | Equal agreement with both parties (no shift). |
-| Super-panel effects | Ideology and partisanship. | Ideology, activism, and partisanship. |
-| Circuit adjustment | Per judge for ideology and activism (2010, 2011), per vote for partisanship (2012). | Per vote for all three. |
-| Independence's expected rates | From the scaled Ideology Score (2012). | From the adjusted raw Ideology Score. |
+| Choice | "original" | "typology" | "expected" |
+| --- | --- | --- | --- |
+| Raw Ideology Score | Panel and District Scores added (2010). | Panel and District Scores weighted by the rate of disagreement at each level. | Points of agreement less the points that the expected rates give, with the levels weighted by the rate of disagreement. |
+| Zero of the Ideology Score | The judge whose rank is the number of Democratic appointees (2010). | Equal agreement with both parties (no shift). | No departure from the expected rates (no shift). |
+| Super-panel effects | Ideology and partisanship. | Ideology, activism, and partisanship. | Ideology (in the expected rates), activism, and partisanship. |
+| Circuit adjustment | Per judge for ideology and activism (2010, 2011), per vote for partisanship (2012). | Per vote for all three. | The full differential, by the judge's share of votes in each circuit, for all three. |
+| Independence's expected rates | From the scaled Ideology Score (2012). | From the adjusted raw Ideology Score. | From the adjusted raw Ideology Score. |
 
 Independence has no circuit adjustment in either, because judges seldom
 write separately when they travel.
@@ -135,12 +154,22 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from courtpy import cases
+from scipy import sparse
+from sklearn.linear_model import LogisticRegression
 
-METHODS: tuple[str, ...] = ('typology', 'original')
+METHODS: tuple[str, ...] = ('expected', 'typology', 'original')
 SCORES: tuple[str, ...] = (
     'ideology', 'activism', 'partisanship', 'independence')
 _CASE_TYPES: tuple[bool, ...] = (False, True)
 _CIRCUIT_METHODS: tuple[str, ...] = ('per_judge', 'per_vote', 'full', 'none')
+# The issues (courtpy's flags of case types) that the expected rates of the
+# "expected" method control for, within criminal and civil cases.
+_ISSUES: tuple[str, ...] = (
+    'type_tort', 'type_constitutional', 'type_contract', 'type_ip')
+# The inverse strength of the ridge penalty of the logits of the expected
+# rates. It keeps the effect of a judge who never disagreed finite, and is
+# weak beside the hundreds of votes of a judge who defines the scales.
+_LOGIT_C: float = 1.0
 _PARTIES: tuple[float, ...] = (-1.0, 1.0)
 _PROVOKED: tuple[str, ...] = ('author', 'panel')
 _REVIEWED: tuple[str, ...] = ('deferential', 'non_deferential')
@@ -152,7 +181,9 @@ _CIRCUIT: dict[str, dict[str, str]] = {
         'partisanship': 'per_vote'},
     'typology': {
         'ideology': 'per_vote', 'activism': 'per_vote',
-        'partisanship': 'per_vote'}}
+        'partisanship': 'per_vote'},
+    'expected': {
+        'ideology': 'full', 'activism': 'full', 'partisanship': 'full'}}
 # The pooled votes of the traveling judges in a circuit are scored as one
 # hypothetical judge with this number.
 _TRAVELER: int = -1
@@ -235,7 +266,7 @@ class _Context:
 def score_judges(
     votes: pd.DataFrame,
     *,
-    method: str = 'typology',
+    method: str = 'expected',
     minimum: int = 200,
     cell_minimum: int = 5,
     provoked: str = 'author',
@@ -251,8 +282,10 @@ def score_judges(
             "vote_reversal", "judge_dissented", "judge_concurred",
             "judge_author", "district_party", and "alignment". "judge" and
             "judge_designated" are used if they are there.
-        method: "typology" (the 2013 article's methods) or "original" (each
-            score's first article). Defaults to "typology".
+        method: "expected" (the Ideology Score from each judge's deviations
+            from expected rates of agreement, and the 2013 article's other
+            methods), "typology" (the 2013 article's methods), or "original"
+            (each score's first article). Defaults to "expected".
         minimum: fewest interactions with other judges for a judge to define
             the scales. Defaults to 200, as in the studies.
         cell_minimum: fewest votes in a cell (such as criminal cases under a
@@ -322,7 +355,7 @@ def _score(
 
     Args:
         votes: the votes.
-        method: "typology" or "original".
+        method: "expected", "typology", or "original".
         minimum: fewest interactions for a judge to define the scales.
         cell_minimum: fewest votes in a cell for a judge's own rate.
         provoked: "author" or "panel".
@@ -334,6 +367,8 @@ def _score(
 
     """
     prepared, pairs = _prepare(votes, provoked)
+    if method == 'expected':
+        _add_expected_rates(prepared, pairs)
     context = _Context.create(prepared, pairs, cell_minimum)
     table = _judges(prepared, pairs, minimum)
     qualified = table['qualified']
@@ -341,13 +376,21 @@ def _score(
         score: circuit or _CIRCUIT[method][score]
         for score in ('ideology', 'activism', 'partisanship')}
 
-    def ideology(v: pd.DataFrame, p: pd.DataFrame) -> pd.Series:
-        observed = _ideology(v, p, context, method)['raw']
-        expected = _ideology(v, p, context, method, expected = True)['raw']
-        return observed - expected
+    def components(
+        v: pd.DataFrame,
+        p: pd.DataFrame,
+        *,
+        expected: bool = False) -> pd.DataFrame:
+        if method == 'expected':
+            return _ideology_points(v, p, context, expected = expected)
+        return _ideology(v, p, context, method, expected = expected)
 
-    parts = _ideology(prepared, pairs, context, method)
-    expected = _ideology(prepared, pairs, context, method, expected = True)
+    def ideology(v: pd.DataFrame, p: pd.DataFrame) -> pd.Series:
+        observed = components(v, p)['raw']
+        return observed - components(v, p, expected = True)['raw']
+
+    parts = components(prepared, pairs)
+    expected = components(prepared, pairs, expected = True)
     table['ideology_panel'] = _by_judge(table, parts['panel'])
     table['ideology_district'] = _by_judge(table, parts['district'])
     table['ideology_raw'] = _by_judge(table, parts['raw'])
@@ -360,7 +403,7 @@ def _score(
         center = method == 'original')
     table['ideological'] = table['ideology'].abs()
 
-    super_panel = method == 'typology'
+    super_panel = method != 'original'
 
     def activism(v: pd.DataFrame, _pairs: pd.DataFrame) -> pd.Series:
         observed = _activism(v, context)
@@ -393,7 +436,7 @@ def _score(
         table['partisanship_adjusted'], qualified)
 
     measure = (
-        table['ideology_adjusted'] if method == 'typology'
+        table['ideology_adjusted'] if method != 'original'
         else table['ideology'])
     _independence(table, prepared, context, measure, log_offset)
     return table.sort_values('ideology').reset_index(drop = True)
@@ -519,6 +562,86 @@ def _ideology(
     else:
         raw = panel + district
     return pd.DataFrame({'panel': panel, 'district': district, 'raw': raw})
+
+
+def _ideology_points(
+    votes: pd.DataFrame,
+    pairs: pd.DataFrame,
+    context: _Context,
+    *,
+    expected: bool = False) -> pd.DataFrame:
+    """Returns each judge's points of agreement for the "expected" method.
+
+    Each agreement with a judge appointed by a Republican is worth 1 and
+    each with a judge appointed by a Democrat -1: with a copanelist, by
+    voting the same way, and with the district judge, by affirming. Each
+    level's points are a rate per interaction, computed for criminal and
+    civil cases separately and weighted by the average judge's shares of
+    them. The two levels are weighted by how often judges disagree at each,
+    as in the "typology" method.
+
+    Args:
+        votes: the votes to score, with "unit" and "model_affirmed".
+        pairs: the pairs of votes and copanelists, with "model_agree".
+        context: what the judges are compared with.
+        expected: whether to score the points that the judge's expected
+            rates of agreement give (see `_add_expected_rates`) instead of
+            the judge's agreements. Defaults to `False`.
+
+    Returns:
+        A table with a row for each judge (or "unit") and the columns
+            "panel", "district", and "raw".
+
+    """
+    units = pd.Index(votes['unit'].unique())
+    together = _paired(pairs, votes)
+    value = 'model_agree' if expected else 'agree'
+    panel = _mixed_mean(
+        together.assign(
+            points = together['colleague_party'] * together[value]),
+        context, units)
+    reviewed = votes[
+        votes['district_party'].notna() & votes['affirmed'].notna()]
+    value = 'model_affirmed' if expected else 'affirmed'
+    district = _mixed_mean(
+        reviewed.assign(
+            points = reviewed['district_party'] * reviewed[value]),
+        context, units)
+    levels = context.panel_disagreement + context.district_disagreement
+    raw = (
+        (context.panel_disagreement * panel
+         + context.district_disagreement * district) / levels
+        if levels > 0 else panel + district)
+    return pd.DataFrame({'panel': panel, 'district': district, 'raw': raw})
+
+
+def _mixed_mean(
+    frame: pd.DataFrame,
+    context: _Context,
+    units: pd.Index) -> pd.Series:
+    """Returns each judge's mean points, weighted by the average case mix.
+
+    A judge with no interactions in criminal (or civil) cases gets the
+    judge's mean in all cases for them, and a judge with none at all gets 0.
+
+    Args:
+        frame: the interactions, with "unit", "criminal", and "points".
+        context: what the judges are compared with.
+        units: the judges (or "units") to return.
+
+    Returns:
+        The weighted mean of each judge.
+
+    """
+    total = pd.Series(0.0, index = units)
+    if frame.empty:
+        return total
+    pooled = frame.groupby('unit')['points'].mean().reindex(units)
+    by_type = frame.groupby(['unit', 'criminal'])['points'].mean()
+    for kind in _CASE_TYPES:
+        rate = _cell(by_type, criminal = kind).reindex(units)
+        total = total + context.shares[kind] * rate.fillna(pooled).fillna(0)
+    return total
 
 
 def _independence(
@@ -881,7 +1004,10 @@ def _prepare(
         index = votes.index)
     prepared['copartisan'] = (district == party).astype(object).where(
         district.isin(_PARTIES) & party.isin(_PARTIES))
+    for issue in _ISSUES:
+        prepared[issue] = cases.column_as_flags(votes, issue)
     case_ids = prepared['case_id']
+    prepared['super_panel'] = _super_panels(prepared)
     for kind, column in (
         ('dissented', 'dissent_events'), ('concurred', 'concurrence_events')):
         own = prepared[kind].astype(int)
@@ -940,6 +1066,140 @@ def _pairs(votes: pd.DataFrame) -> pd.DataFrame:
     return pairs[[
         'vote', 'criminal', 'colleague_party', 'agree',
         'expected_agree']].reset_index(drop = True)
+
+
+def _super_panels(votes: pd.DataFrame) -> pd.Series:
+    """Returns the super-panel of each vote, from the judge's point of view.
+
+    The judge being scored is a blank slate, so the super-panel is the
+    parties of the two copanelists and of the district judge, such as
+    "DR-R". A copanelist of unknown party makes the panel "unknown", and a
+    district judge of unknown party is "?".
+
+    Args:
+        votes: the votes, as `_prepare` makes them, with "case_id", "party",
+            and "district_party".
+
+    Returns:
+        The super-panel of each vote.
+
+    """
+    known = votes['party'].isin(_PARTIES)
+    signed = votes['party'].where(known, 0.0).astype('float64')
+    counted = known.astype('int64')
+    case_ids = votes['case_id']
+    others = signed.groupby(case_ids).transform('sum') - signed
+    seated = counted.groupby(case_ids).transform('sum') - counted
+    copanel = others.map({-2.0: 'DD', 0.0: 'DR', 2.0: 'RR'}).where(
+        seated == 2, 'unknown').fillna('unknown')
+    district = votes['district_party'].map({-1.0: 'D', 1.0: 'R'}).fillna('?')
+    return copanel.astype(str) + '-' + district.astype(str)
+
+
+def _add_expected_rates(votes: pd.DataFrame, pairs: pd.DataFrame) -> None:
+    """Adds each judge's expected rates of agreement for the "expected" method.
+
+    The rate at which each judge was expected to affirm the district judge
+    ("model_affirmed") and to vote with each copanelist ("model_agree")
+    comes from a logit, fitted to criminal and civil cases separately, of
+    agreement on the standard of review, the super-panel (the parties of the
+    copanelists and the district judge, also crossed with the standard),
+    the copanelist's party (for agreement with copanelists), the issues of
+    `_ISSUES`, the judge, and the circuit. Each judge's own effect keeps the
+    judge's general readiness to reverse or to disagree out of the
+    deviations, so what is left is how the judge treats judges of each
+    party. Judges seldom sit outside their circuits, so the circuits'
+    effects are measured mostly by the judges who travel.
+
+    Args:
+        votes: every vote, as `_prepare` returns it. "model_affirmed" is
+            added to it, missing where the district judge's party is
+            unknown.
+        pairs: every pair, as `_prepare` returns it. "model_agree" is added
+            to it.
+
+    """
+    common = ['standard', 'super_panel', 'reviewed_in', 'unit', 'court_num']
+    features = votes.assign(reviewed_in = (
+        votes['standard'].astype(str) + '|' + votes['super_panel']))
+    reviewed = votes['district_party'].notna() & votes['affirmed'].notna()
+    votes['model_affirmed'] = np.nan
+    votes.loc[reviewed, 'model_affirmed'] = _fit_rates(
+        features[reviewed], 'affirmed', common)
+    columns = ['criminal', *common, *_ISSUES]
+    together = pd.concat([
+        pairs[['agree', 'colleague_party']].reset_index(drop = True),
+        features.loc[pairs['vote'], columns].reset_index(drop = True)],
+        axis = 1)
+    pairs['model_agree'] = _fit_rates(
+        together, 'agree', [*common, 'colleague_party'])
+
+
+def _fit_rates(
+    frame: pd.DataFrame,
+    outcome: str,
+    categories: Sequence[str]) -> np.ndarray:
+    """Returns the fitted chance of an outcome for each row.
+
+    A logit is fitted to the criminal and the civil rows separately, with a
+    column for each value of `categories` and the issues of `_ISSUES`. A
+    case type whose rows all have the same outcome gets that outcome.
+
+    Args:
+        frame: the rows, with "criminal", `outcome`, `categories`, and the
+            issues.
+        outcome: name of the column of outcomes (0 or 1).
+        categories: names of the columns whose values are effects.
+
+    Returns:
+        The chance of the outcome in each row, in the order of `frame`.
+
+    """
+    fitted = np.full(len(frame), np.nan)
+    for kind in _CASE_TYPES:
+        mask = (frame['criminal'] == kind).to_numpy()
+        if not mask.any():
+            continue
+        part = frame[mask]
+        labels = part[outcome].to_numpy(dtype = 'float64')
+        if labels.min() == labels.max():
+            fitted[mask] = labels[0]
+            continue
+        design = _one_hot(part, categories, _ISSUES)
+        model = LogisticRegression(
+            C = _LOGIT_C, solver = 'newton-cholesky', max_iter = 200)
+        model.fit(design, labels)
+        fitted[mask] = model.predict_proba(design)[:, 1]
+    return fitted
+
+
+def _one_hot(
+    frame: pd.DataFrame,
+    categories: Sequence[str],
+    flags: Sequence[str]) -> sparse.csr_matrix:
+    """Returns a sparse design matrix of categories and flags.
+
+    Args:
+        frame: the rows.
+        categories: names of columns with a column of the matrix for each of
+            their values.
+        flags: names of columns of booleans, each a column of the matrix.
+
+    Returns:
+        The design matrix, with a row for each row of `frame`.
+
+    """
+    rows = np.arange(len(frame))
+    blocks = []
+    for column in categories:
+        codes, uniques = pd.factorize(frame[column].astype(str))
+        blocks.append(sparse.csr_matrix(
+            (np.ones(len(frame)), (rows, codes)),
+            shape = (len(frame), len(uniques))))
+    for flag in flags:
+        values = frame[flag].to_numpy(dtype = 'float64').reshape(-1, 1)
+        blocks.append(sparse.csr_matrix(values))
+    return sparse.csr_matrix(sparse.hstack(blocks, format = 'csr'))
 
 
 """ Private Functions """

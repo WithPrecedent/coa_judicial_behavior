@@ -47,9 +47,9 @@ def test_judicial_behavior_study(
     result = project.result
     assert result.label == 'vote_reversal'
     techniques = [entry['technique'] for entry in result.history]
-    assert techniques[:8] == [
+    assert techniques[:9] == [
         'load_courtlistener', 'code_parties', 'code_case_type',
-        'code_outcome', 'code_panels', 'add_executive',
+        'code_outcome', 'code_panels', 'add_executive', 'add_district_docket',
         'code_district_judge', 'code_review']
     assert {'review_votes', 'score_judges', 'validate_scores'} <= set(
         techniques)

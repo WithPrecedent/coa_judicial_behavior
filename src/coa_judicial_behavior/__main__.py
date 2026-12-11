@@ -115,9 +115,11 @@ def _add_commands(commands: Any) -> None:
         '--output', default = 'results/judge_scores.csv',
         help = 'file to save the scores in. Default: results/judge_scores.csv')
     scored.add_argument(
-        '--method', choices = scores.METHODS, default = 'typology',
-        help = "'typology' (the 2013 article's methods) or 'original' (each "
-               "score's first article). Default: typology")
+        '--method', choices = scores.METHODS, default = 'expected',
+        help = "'expected' (ideology from deviations from each judge's "
+               "expected rates of agreement), 'typology' (the 2013 "
+               "article's methods), or 'original' (each score's first "
+               "article). Default: expected")
     scored.add_argument(
         '--minimum', type = int, default = 200,
         help = 'fewest interactions for a judge to define the scales. '

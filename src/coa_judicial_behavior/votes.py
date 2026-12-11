@@ -34,6 +34,8 @@ Contents:
         reviews.
     CodeReview: sorts each case by its standard of review and marks the
         cases that the studies left out.
+    DISTRICT_NAMES: the columns of names of the district judge, in the order
+        they are tried.
     DEFERENTIAL: the flags of the deferential standards of review.
     NON_DEFERENTIAL: the flags of the nondeferential standards of review.
     ReviewVotes: makes the table of votes.
@@ -59,6 +61,13 @@ from courtpy import cases, judges, utilities
 DEFERENTIAL: tuple[str, ...] = (
     'standard_clear_error', 'standard_abuse_disc', 'standard_arb_cap',
     'standard_substantial_evidence', 'standard_plain_error')
+# The names of the district judge, from the most to the least trustworthy:
+# those that the opinion gives (courtpy's "review" rules), the judge whose
+# initials end the district docket number, and the judge that CourtListener's
+# district docket names now (see courtpy's `add_district_docket`), who may
+# have taken the case over after the decision appealed from.
+DISTRICT_NAMES: tuple[str, ...] = (
+    'district_judges', 'lower_docket_initials_judge', 'lower_docket_judge')
 NON_DEFERENTIAL: tuple[str, ...] = ('standard_de_novo',)
 STANDARDS: tuple[str, ...] = ('deferential', 'non_deferential', 'unclear')
 # Habeas corpus and immigration cases were left out of the studies because
@@ -165,11 +174,14 @@ class CodeReview(amos.Munger):
 class CodeDistrictJudge(amos.Munger):
     """Finds the district judge whose judgment each case reviews.
 
-    Each name in "district_judges" (which courtpy's "review" rules find in
-    the lines about the court appealed from) is matched to a judge in a
-    roster (see `courtpy.judges.Roster`), among the district judges of the
-    case's circuit who were serving in its year. The first name that fits
-    one judge is the district judge. A judge who also sat on the panel (as
+    Each name in the columns of `DISTRICT_NAMES` that the cases have is
+    matched to a judge in a roster (see `courtpy.judges.Roster`), among the
+    district judges of the case's circuit who were serving in its year: the
+    names in "district_judges" (which courtpy's "review" rules find in the
+    lines about the court appealed from), and then the judges of the
+    district docket that courtpy's `add_district_docket` finds
+    ("lower_docket_initials_judge" and "lower_docket_judge"). The first name
+    that fits one judge is the district judge. A judge who also sat on the panel (as
     a district judge sitting by designation does) is not taken for the
     district judge. Adds:
 
@@ -180,7 +192,7 @@ class CodeDistrictJudge(amos.Munger):
     | `district_party` | The party of the president who appointed the judge: -1 for a Democrat and 1 for a Republican. |
     | `district_{attribute}` | Each other attribute named in `attributes` (such as `district_jcs`, the judge's Judicial Common Space score). |
 
-    Needs "district_judges", "court_num", and "year".
+    Needs one of the columns of names, "court_num", and "year".
 
     """
 
@@ -189,7 +201,7 @@ class CodeDistrictJudge(amos.Munger):
         data: pd.DataFrame,
         roster: judges.Roster | pd.DataFrame | pathlib.Path | str | None = (
             None),
-        column: str = 'district_judges',
+        columns: Sequence[str] | str | None = None,
         attributes: Sequence[str] | str | None = None,
         **kwargs: Any) -> pd.DataFrame:
         """Adds the district judge of each case.
@@ -199,8 +211,9 @@ class CodeDistrictJudge(amos.Munger):
             roster: a roster, the table of one, or the path of a saved one.
                 Defaults to `None`, in which case the roster saved in
                 "judges" in courtpy's data folder is used.
-            column: name of the column with the names of the district judge.
-                Defaults to "district_judges".
+            columns: names of the columns with names of the district judge,
+                in the order to try them. Defaults to `None`, for those of
+                `DISTRICT_NAMES` that `data` has.
             attributes: names of the roster's columns to add, other than
                 "party". Defaults to `None`, in which case "jcs" is added if
                 the roster has it.
@@ -213,8 +226,12 @@ class CodeDistrictJudge(amos.Munger):
             The cases, with the new columns.
 
         """
-        missing = [
-            c for c in (column, 'court_num', 'year') if c not in data.columns]
+        chosen = [
+            c for c in (utilities.listify(columns) or DISTRICT_NAMES)
+            if c in data.columns]
+        missing = [c for c in ('court_num', 'year') if c not in data.columns]
+        if not chosen:
+            missing.insert(0, 'district_judges')
         if missing:
             message = f'{self.name!r} needs the columns {missing}'
             raise KeyError(message)
@@ -230,12 +247,14 @@ class CodeDistrictJudge(amos.Munger):
             for number, rows in district.groupby('circuit_num')}
         panels = _panel_nids(data)
         rows: list[dict[str, Any]] = []
-        for names, court, year, panel in zip(
-            data[column], data['court_num'], data['year'], panels,
-            strict = True):
+        names = [
+            [str(n) for cell in cells for n in cases.split_cell(cell)]
+            for cells in zip(*(data[c] for c in chosen), strict = True)]
+        for listed, court, year, panel in zip(
+            names, data['court_num'], data['year'], panels, strict = True):
             rows.append(_district_judge(
-                cases.split_cell(names), circuits.get(_whole(court) or -1),
-                _whole(year), panel, wanted))
+                listed, circuits.get(_whole(court) or -1), _whole(year),
+                panel, wanted))
         added = pd.DataFrame(rows, index = data.index)
         data['district_judge'] = added['district_judge'].astype(object)
         data['district_judge_nid'] = added['district_judge_nid'].astype(

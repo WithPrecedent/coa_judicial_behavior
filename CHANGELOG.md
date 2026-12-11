@@ -6,6 +6,37 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+* **Breaking:** `method = "expected"` is a new way to score ideology, and the
+  default of `score_judges`, the "score_judges" technique, the `scores`
+  command, and the study. Each agreement is worth 1 with a Republican
+  appointee and -1 with a Democratic appointee (copanelists by voting
+  alike, district judges by affirming). The judge's raw score is those
+  points less the points that the judge's expected rates of agreement give.
+  The expected rates come from logits, for criminal and civil cases
+  separately, on the standard of review, the super-panel, courtpy's issue
+  flags (tort, constitutional, contract, and IP), the judge, and the
+  circuit. So the score is how differently a judge treats judges of each
+  party than expected, whatever the mix of parties the judge sat with and
+  reviewed. Its circuit adjustment (and that of activism and partisanship
+  under this method) pools the traveling judges into one, and subtracts
+  each circuit's whole differential by the judge's share of votes there
+  (`circuit = "full"`). Otherwise it follows the 2013 article.
+  `method = "typology"` and `method = "original"` are unchanged.
+* The project depends on scikit-learn directly, for those logits.
+* `code_district_judge` tries the names of the district judge in each of
+  the columns of `DISTRICT_NAMES` that the cases have, in order: the names
+  that the opinion gives ("district_judges"), and then the judges of the
+  district docket that courtpy's `add_district_docket` finds
+  ("lower_docket_initials_judge" and "lower_docket_judge"). Its `column`
+  parameter is now `columns`.
+* The project uses courtpy 0.7.0, and the study adds courtpy's
+  `add_district_docket` before `code_district_judge`, with courtpy's new
+  rules for the district judge and the court below. In a sample of 1,850
+  appeals from district courts decided from 2016 to 2026, the district
+  judge was found for 77%, up from 43%: from 0% to 89% in the Eleventh
+  Circuit, 79% in the Tenth, 51% in the Fifth, and 72% in the D.C.
+  Circuit, and from 3% to 86% in the Second. The coded appeals must be
+  made again ("data/appeals.parquet") to have them.
 * The project uses courtpy 0.6.1 and amos 0.11.0 (bobbie and chrisjen are
   already at their newest, 0.5.0).
 * **Breaking:** the study downloads and parses the opinions with courtpy's

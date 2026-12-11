@@ -521,6 +521,7 @@ dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pandas" },
+    { name = "scikit-learn" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
@@ -560,9 +561,10 @@ tests = [
 [package.metadata]
 requires-dist = [
     { name = "amos", extras = ["encoders", "plots", "statistics"], specifier = ">=0.11.0" },
-    { name = "courtpy", specifier = ">=0.6.1" },
+    { name = "courtpy", specifier = ">=0.7.0" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pandas", specifier = ">=3.0" },
+    { name = "scikit-learn", specifier = ">=1.5" },
     { name = "scipy", specifier = ">=1.11" },
 ]
 
@@ -790,7 +792,7 @@ wheels = [
 
 [[package]]
 name = "courtpy"
-version = "0.6.1"
+version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "amos" },
@@ -804,9 +806,9 @@ dependencies = [
     { name = "pypdf" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/97/ea/c84297ec1d8372e442eed2bd88b10ac998ba178e1b4decf002053bfbbd34/courtpy-0.6.1.tar.gz", hash = "sha256:20bccdb78d609f536f4091dbc82e96795b9b525809d24cd43590999c70f49a39", size = 322307, upload-time = "2026-11-22T23:00:14.261Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f2/68/a47fd5817b79e099a0155fc7defd353a1da57e500106015d0d5b39eb5467/courtpy-0.7.0.tar.gz", hash = "sha256:757ad720bd3e1b000a429a0f4c8a1e96038b53c8dc767845fb01cd725c8ab718", size = 333269, upload-time = "2026-12-11T21:56:22.53Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d2/50/dc15bfcf32c2cc0a69466cefe081d6f4eed32d4dfce66c5bb27821bb8617/courtpy-0.6.1-py3-none-any.whl", hash = "sha256:820c600d3559c0097d024db7d2fa39452b989a5bac43f3bbb78285ad45dae8cc", size = 248629, upload-time = "2026-11-22T23:00:12.756Z" },
+    { url = "https://files.pythonhosted.org/packages/5e/f8/d118e12097221028aeaae0974fa2b8d0d00e4e3f524e128549e43632086f/courtpy-0.7.0-py3-none-any.whl", hash = "sha256:71a3a2bb2a5ae14cb923d8295b25738d9e5a5d87d5a62e3f0260e08387415f3e", size = 257403, upload-time = "2026-12-11T21:56:21.197Z" },
 ]
 
 [[package]]

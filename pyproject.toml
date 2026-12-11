@@ -36,11 +36,13 @@ dependencies = [
     # pyfixest, "plots" the figures, and "encoders" the one-hot encoding of
     # the predictions.
     "amos[encoders,plots,statistics]>=0.11.0",
-    "courtpy>=0.6.1",
+    "courtpy>=0.7.0",
     "numpy>=1.26",
     "pandas>=3.0",
-    # Ward's clustering of the judging styles.
-    "scipy>=1.11"]
+    # Ward's clustering of the judging styles, and sparse design matrices.
+    "scipy>=1.11",
+    # The logits of the expected rates of the "expected" Ideology Score.
+    "scikit-learn>=1.5"]
 
 [project.optional-dependencies]
 
@@ -129,6 +131,7 @@ module = [
     "courtpy.*",
     "fjc_biographies.*",
     "scipy.*",
+    "sklearn.*",
     "statsmodels.*"]
 follow_untyped_imports = true
 ignore_missing_imports = true

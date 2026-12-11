@@ -81,6 +81,61 @@ def test_district_score_formula() -> None:
     assert scored['ideology_raw'][0] == pytest.approx(0.4)
 
 
+def test_expected_points() -> None:
+    # +1 for each affirmance of a Republican appointee and -1 for each of a
+    # Democratic appointee: 90 - 50 points in 200 votes.
+    rows = (
+        cast('deferential', 100, 10, district_party = 1.0)
+        + cast('deferential', 100, 50, district_party = -1.0))
+    scored = scores.score_judges(
+        votes_of(rows), minimum = 0, circuit = 'none')
+    assert scored['ideology_raw'][0] == pytest.approx(40 / 200)
+    assert scored['ideology_district'][0] == pytest.approx(40 / 200)
+    assert scored['ideology_panel'][0] == 0
+    # A lone judge is the whole baseline, so nothing departs from it (but
+    # for the weak ridge penalty).
+    assert scored['ideology_super_panel'][0] == pytest.approx(
+        40 / 200, abs = 0.01)
+
+
+def test_expected_baseline_removes_mix() -> None:
+    # Neither judge treats the parties differently (each reverses 20% of
+    # both), but the first reviews mostly Republican appointees and the
+    # second mostly Democratic ones. Their points differ; their deviations
+    # do not.
+    rows = []
+    for nid, republicans in ((1, 80), (2, 20)):
+        democrats = 100 - republicans
+        rows += cast(
+            'deferential', republicans, republicans // 5,
+            district_party = 1.0, judge_nid = nid)
+        rows += cast(
+            'deferential', democrats, democrats // 5,
+            district_party = -1.0, judge_nid = nid)
+    scored = scores.score_judges(
+        votes_of(rows), minimum = 0, circuit = 'none').set_index('judge_nid')
+    assert scored.loc[1, 'ideology_raw'] == pytest.approx(0.48)
+    assert scored.loc[2, 'ideology_raw'] == pytest.approx(-0.48)
+    deviation = scored['ideology_raw'] - scored['ideology_super_panel']
+    assert deviation.abs().max() < 0.01
+
+
+def test_expected_score_is_a_rate(simulation: Simulation) -> None:
+    # The adjusted Ideology Score is a rate per interaction, not a count, so
+    # twice as many votes, cast the same way, give the same scores.
+    votes = simulation.votes
+    copies = votes.assign(case_id = votes['case_id'] + 'b').set_axis(
+        votes.index + 'b')
+    once = scores.score_judges(votes).set_index('judge_nid')
+    twice = scores.score_judges(
+        pd.concat([votes, copies])).set_index('judge_nid').loc[once.index]
+    assert (twice['votes'] == 2 * once['votes']).all()
+    np.testing.assert_allclose(
+        twice['ideology_adjusted'], once['ideology_adjusted'], atol = 1e-3)
+    np.testing.assert_allclose(
+        twice['ideology'], once['ideology'], atol = 1.0)
+
+
 def test_scores_find_traits(simulation: Simulation) -> None:
     table = scores.score_judges(simulation.votes)
     merged = table.set_index('judge_nid').join(
@@ -112,8 +167,20 @@ def test_scales(simulation: Simulation) -> None:
 
 
 def test_methods(simulation: Simulation) -> None:
-    typology = scores.score_judges(simulation.votes)
+    expected = scores.score_judges(simulation.votes)
+    typology = scores.score_judges(simulation.votes, method = 'typology')
     original = scores.score_judges(simulation.votes, method = 'original')
+    # Every method finds the same liberals and conservatives, roughly.
+    for other in (typology, original):
+        merged = expected.set_index('judge_nid')['ideology'].to_frame().join(
+            other.set_index('judge_nid')['ideology'], rsuffix = '_other')
+        assert merged.corr(method = 'spearman').iloc[0, 1] > 0.7
+    # The expected method's circuit adjustment is the full differential of
+    # the traveling judges, so it differs among the judges of a circuit
+    # only by how they split their votes.
+    assert (expected['ideology_circuit'] != 0).any()
+    home = expected[expected['traveling_votes'] == 0]
+    assert (home.groupby('circuit')['ideology_circuit'].nunique() == 1).all()
     # The original Ideology Score puts its zero at the judge whose rank is
     # the number of Democratic appointees.
     democrats = int((original['judge_party'] == -1).sum())

@@ -90,7 +90,7 @@ class ScoreJudges(amos.Operation):
     | Parameter | Meaning |
     | --- | --- |
     | `train` | A query that selects the votes to score the judges from (such as "year <= 2019"), as `pandas.DataFrame.eval` reads it. The others are marked "holdout". Without it, every vote is used. |
-    | `method` | "typology" (the 2013 article's methods, the default) or "original" (each score's first article). |
+    | `method` | "expected" (the Ideology Score from deviations from each judge's expected rates of agreement, the default), "typology" (the 2013 article's methods), or "original" (each score's first article). |
     | `minimum` | Fewest interactions with other judges for a judge to define the scales. It is 200 unless set. |
     | `cell_minimum`, `provoked`, `circuit`, `log_offset`, `by` | See `score_judges`. |
     | `clusters` | The number of judging styles. It is 9 unless set. `styles = false` skips them. |
@@ -103,7 +103,7 @@ class ScoreJudges(amos.Operation):
         item: amos.Dataset,
         *,
         train: str | None = None,
-        method: str = 'typology',
+        method: str = 'expected',
         minimum: int = 200,
         cell_minimum: int = 5,
         provoked: str = 'author',
@@ -120,7 +120,8 @@ class ScoreJudges(amos.Operation):
             item: the dataset of votes (as `review_votes` makes it).
             train: a query that selects the votes to score from. Defaults to
                 `None`, in which case every vote is used.
-            method: "typology" or "original". Defaults to "typology".
+            method: "expected", "typology", or "original". Defaults to
+                "expected".
             minimum: fewest interactions for a judge to define the scales.
                 Defaults to 200.
             cell_minimum: fewest votes in a cell for a judge's own rate.
