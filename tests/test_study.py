@@ -18,11 +18,17 @@ def test_judicial_behavior_study(
     tmp_path: pathlib.Path) -> None:
     # Judge Kay of the First Circuit reverses as often under deferential
     # standards as under de novo review.
-    write_cases(tmp_path / 'data' / 'court_listener', 600, activist = 'Kay')
+    write_cases(tmp_path / 'data' / 'courtlistener', 600, activist = 'Kay')
     idea = chrisjen.Idea.create(STUDIES / 'judicial_behavior.toml')
-    loader = idea['load_court_listener_parameters']
-    loader['download'] = 'none'
+    # The fictional cases are saved already, so they are parsed with
+    # "load_courtlistener" instead of downloaded.
+    idea['wrangler']['techniques'] = idea['wrangler']['techniques'].replace(
+        'download_courtlistener', 'load_courtlistener')
+    loader = idea.pop('download_courtlistener_parameters')
+    for name in ('method', 'courts', 'start_date'):
+        loader.pop(name)
     loader['workers'] = 1
+    idea['load_courtlistener_parameters'] = loader
     idea['score_judges_parameters']['train'] = 'year <= 2015'
     idea['score_judges_parameters']['minimum'] = 100
     idea['score_judges_parameters']['clusters'] = 3
@@ -42,8 +48,8 @@ def test_judicial_behavior_study(
     assert result.label == 'vote_reversal'
     techniques = [entry['technique'] for entry in result.history]
     assert techniques[:8] == [
-        'load_court_listener', 'code_parties', 'code_case_type',
-        'code_outcome', 'code_panels', 'add_politics',
+        'load_courtlistener', 'code_parties', 'code_case_type',
+        'code_outcome', 'code_panels', 'add_executive',
         'code_district_judge', 'code_review']
     assert {'review_votes', 'score_judges', 'validate_scores'} <= set(
         techniques)

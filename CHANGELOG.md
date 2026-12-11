@@ -6,6 +6,20 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+* The project uses courtpy 0.6.1 and amos 0.11.0 (bobbie and chrisjen are
+  already at their newest, 0.5.0).
+* **Breaking:** the study downloads and parses the opinions with courtpy's
+  `download_courtlistener` (its settings are
+  `download_courtlistener_parameters`, with `method = "bulk"`), which saves
+  them in "data/courtlistener" (it was "data/court_listener"). Its courts
+  are courtpy's renamed group, "federal_geographic_circuits".
+* **Breaking:** the study adds the president with courtpy's `add_executive`
+  (`executive_name`, and the president's party as `executive_ideology`) in
+  place of `add_politics`, which courtpy dropped.
+* `code_district_judge` reads the panel's judges from courtpy's renamed
+  columns, "judge_nid1", "judge_nid2", and so on.
+* The tutorial uses courtpy's `download` command, which takes "--method" in
+  place of the "bulk" and "api" subcommands.
 * The project uses courtpy 0.4.0 and amos 0.10.1. pyarrow is no longer a
   direct dependency (amos brings it).
 * **Breaking:** the rules that found the district judge, the origin of the

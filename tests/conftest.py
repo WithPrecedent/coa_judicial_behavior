@@ -236,7 +236,7 @@ def make_case(
                 'per_curiam': False, 'joined_by_str': '', 'download_url': '',
                 'html_with_citations': f'<p>{writer.upper()}, Circuit Judge, {words}</p>'})
     return {
-        'source': 'court_listener',
+        'source': 'courtlistener',
         'court': {'id': court, 'full_name': COURT_NAMES[court], 'jurisdiction': 'F'},
         'cluster': {
             'id': number, 'docket_id': number + 5000, 'case_name': name,

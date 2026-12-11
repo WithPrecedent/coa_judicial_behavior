@@ -113,7 +113,7 @@ def test_code_district_judge(roster: courtpy.judges.Roster) -> None:
             ['NOBODY HERE'], [], ['DANA P WOODS']],
         'court_num': [1, 1, 9, 1, 1, 9],
         'year': [2015] * 6,
-        'judge1_nid': [101, 101, 201, 101, 101, 201]})
+        'judge_nid1': [101, 101, 201, 101, 101, 201]})
     coded = votes.CodeDistrictJudge().munge(cases.copy(), roster = roster)
     # Judge Lynch of the district court is found, although a judge of the
     # court of appeals has the same last name, and a district judge of
@@ -124,7 +124,7 @@ def test_code_district_judge(roster: courtpy.judges.Roster) -> None:
     assert coded['district_jcs'].tolist()[:3] == [-0.3, 0.4, -0.4]
     assert coded['district_judge'][0].startswith('Woods')
     # A judge who sat on the panel is not the district judge.
-    sat = cases.iloc[[0]].assign(judge2_nid = 301)
+    sat = cases.iloc[[0]].assign(judge_nid2 = 301)
     assert votes.CodeDistrictJudge().munge(
         sat, roster = roster)['district_judge_nid'].isna().all()
 

@@ -21,7 +21,7 @@ resolution-markers = [
 
 [[package]]
 name = "amos"
-version = "0.10.1"
+version = "0.11.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bobbie" },
@@ -39,14 +39,15 @@ dependencies = [
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/db/e0/67b325f2eb06b62e045601a50b49c0d46afe53d3b02a96fdd0c9ddd7ec26/amos-0.10.1.tar.gz", hash = "sha256:100e30aca9ce7458e9540f18a8262150fecadd01a52b83603271800e08de938a", size = 2068488, upload-time = "2026-11-18T03:39:24.024Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c1/0c/5cd58da697b25e870845a82eccc8b189a99686cb72cc546e907bf5ab7432/amos-0.11.0.tar.gz", hash = "sha256:9c9351f6d8f1698d89656d82477c40eda38e4e9f30f455218330c4e023bd5bb1", size = 2178456, upload-time = "2026-12-04T17:03:34.781Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7f/94/b89eb32d902f138fb163778612803c34957747d7dddf723e69529339207a/amos-0.10.1-py3-none-any.whl", hash = "sha256:3171c6711166e3474031bcaab77a88411cd54dadeb15564e81b2e68aed7285e7", size = 466293, upload-time = "2026-11-18T03:39:21.848Z" },
+    { url = "https://files.pythonhosted.org/packages/69/eb/f0c6bc583e8d6c5891ccf43bdd2169df51800cc3e0c88ff5f9779614ee20/amos-0.11.0-py3-none-any.whl", hash = "sha256:1bd03b67025066b235885a07e277bbf29791f5174910df3d15ff797a82fd7fa7", size = 500936, upload-time = "2026-12-04T17:03:33.44Z" },
 ]
 
 [package.optional-dependencies]
 encoders = [
     { name = "category-encoders" },
+    { name = "logit-encode" },
     { name = "skrub" },
 ]
 plots = [
@@ -558,8 +559,8 @@ tests = [
 
 [package.metadata]
 requires-dist = [
-    { name = "amos", extras = ["encoders", "plots", "statistics"], specifier = ">=0.10.1" },
-    { name = "courtpy", specifier = ">=0.4.1" },
+    { name = "amos", extras = ["encoders", "plots", "statistics"], specifier = ">=0.11.0" },
+    { name = "courtpy", specifier = ">=0.6.1" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pandas", specifier = ">=3.0" },
     { name = "scipy", specifier = ">=1.11" },
@@ -789,7 +790,7 @@ wheels = [
 
 [[package]]
 name = "courtpy"
-version = "0.4.1"
+version = "0.6.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "amos" },
@@ -800,11 +801,12 @@ dependencies = [
     { name = "keyring" },
     { name = "nagata" },
     { name = "pandas" },
+    { name = "pypdf" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4c/2f/e1229b14234b4f97a317f7b171bf72d23809262a0beeaefde45a61691616/courtpy-0.4.1.tar.gz", hash = "sha256:22e47bc4da6a62b089756d5ad63d1e1e73949a57d2a8af30947eec7b718fbf0c", size = 211558, upload-time = "2026-11-19T15:39:58.248Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/97/ea/c84297ec1d8372e442eed2bd88b10ac998ba178e1b4decf002053bfbbd34/courtpy-0.6.1.tar.gz", hash = "sha256:20bccdb78d609f536f4091dbc82e96795b9b525809d24cd43590999c70f49a39", size = 322307, upload-time = "2026-11-22T23:00:14.261Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e0/d7/2fb987916dae4d5f4e8411b145c629f57ccaf7ce4234d6005d9f490e962c/courtpy-0.4.1-py3-none-any.whl", hash = "sha256:9abd8d65abbbaa71bb8cb95b5193a3a08fe7fa560d8b30bc5f35e440f6d7dee4", size = 169906, upload-time = "2026-11-19T15:39:56.663Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/50/dc15bfcf32c2cc0a69466cefe081d6f4eed32d4dfce66c5bb27821bb8617/courtpy-0.6.1-py3-none-any.whl", hash = "sha256:820c600d3559c0097d024db7d2fa39452b989a5bac43f3bbb78285ad45dae8cc", size = 248629, upload-time = "2026-11-22T23:00:12.756Z" },
 ]
 
 [[package]]
@@ -1121,15 +1123,15 @@ wheels = [
 
 [[package]]
 name = "fjc-idb"
-version = "0.0.4"
+version = "0.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "camina" },
     { name = "pandas" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3a/3b/d02cf2a4e73899aaf47a51b09220f63c6c0647d0cece832431e47dec6ac5/fjc_idb-0.0.4.tar.gz", hash = "sha256:e7459e3675e2c31718415790034183cf8c3ec70372eefcde4fa05c5fbc017aac", size = 193379, upload-time = "2026-10-17T16:55:08.07Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d8/eb/e0c77284488d0ea2d7246da71c3cd95af539ac6e1835cc814a816f2557d0/fjc_idb-0.1.0.tar.gz", hash = "sha256:aed2964e850e0f042209f978679459d2f6e513c4f6f08cf9b7979f39c3d3c3f8", size = 195211, upload-time = "2026-11-20T18:50:01.978Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/cb/4a/148279bad9f3f9d3d77891fe13e6577bdcbed92b244696caba09a1fc63e8/fjc_idb-0.0.4-py3-none-any.whl", hash = "sha256:5f13c10d6a5179a96b710cc45930cd2005e74dfc97d605ee4253c399ec689632", size = 43866, upload-time = "2026-10-17T16:55:06.868Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/3d/357e3c288385e7ff7508144c436077792888606a8089c6319402bd2814d6/fjc_idb-0.1.0-py3-none-any.whl", hash = "sha256:9bee38fecd215d8b81846d0dd1652144079f7e91a2333c6d342ed175ff56279a", size = 44616, upload-time = "2026-11-20T18:50:01.109Z" },
 ]
 
 [[package]]
@@ -1861,6 +1863,26 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/c1/ea/7421d9e6db894cd6cd788b604b3394a163ded6b942052b6f96c23ccf08e1/librt-0.16.0-cp315-cp315t-win32.whl", hash = "sha256:375bfe6b572a8f6cfc398709356046173bf27e64c4c5edaf5f7062f051fb4bf9", size = 104355, upload-time = "2026-09-29T00:55:04.533Z" },
     { url = "https://files.pythonhosted.org/packages/85/6d/7c31a506eb847bc58aeb2402d58e17605e821f68ab5df5e66fe274a6df41/librt-0.16.0-cp315-cp315t-win_amd64.whl", hash = "sha256:bd3150023d3dc2bc70f3784e59ffa1140d56ddba3d8125b3d6f9f85221279bfc", size = 126134, upload-time = "2026-09-29T00:55:06.017Z" },
     { url = "https://files.pythonhosted.org/packages/36/69/7a5d10ac409c4da0355e054a14371871da9b5557fcc42772cd00181c6cce/librt-0.16.0-cp315-cp315t-win_arm64.whl", hash = "sha256:8ceafb70f2a4f0826f11031942e59c0728fd98da112dc346d4352bde1e486866", size = 116391, upload-time = "2026-09-29T00:55:07.484Z" },
+]
+
+[[package]]
+name = "logit-encode"
+version = "0.1.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "category-encoders" },
+    { name = "joblib" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pandas" },
+    { name = "scikit-learn" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "statsmodels" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/79/ed/9dac59ecd74f50fc972860a5cf5f2415103017e9ee8c7b85168ec297c274/logit_encode-0.1.1.tar.gz", hash = "sha256:05e55d1aa547bba3fb79f16021b7d28678e9ff8b6c2dcd676dfb6c5f905e4fb9", size = 780845, upload-time = "2026-12-02T02:23:47.077Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/41/9a/620dc05072aba5e2af323bf244aedcceaef5cb2eb746f8d0da659a7602f9/logit_encode-0.1.1-py3-none-any.whl", hash = "sha256:8c459a54a8fa989747908a7135a9ea3dba9aec578df36ba9404946dfd12ec655", size = 36049, upload-time = "2026-12-02T02:23:46.051Z" },
 ]
 
 [[package]]
@@ -3347,6 +3369,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e4/11/b213bebff182584360cb8d17c72c1677fec5c5c228de439e63bcf8ab1c8f/pyparsing-3.3.3.tar.gz", hash = "sha256:928ae7e20211f3b6f3915a72f06a0cfd29ab9d24279dd6346b6b1a7146397d36", size = 1050487, upload-time = "2026-09-20T20:59:05.609Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/38/bb/d215ee7c73b61497b28a5503f9f53523f294fcc936762b7caf90e0c1c2b5/pyparsing-3.3.3-py3-none-any.whl", hash = "sha256:ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4", size = 126420, upload-time = "2026-09-20T20:59:04.025Z" },
+]
+
+[[package]]
+name = "pypdf"
+version = "7.3.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e5/d0/f3a47dbd3f5b0cb678f4b58f0ee38e44eb168b0a9f0e1b462fa946be5a43/pypdf-7.3.1.tar.gz", hash = "sha256:b4ff1c72c540a8491e7bab197e34eb4f21db5d92e4c962a66b1cf4abf336e234", size = 7289174, upload-time = "2026-12-08T10:34:01.965Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0c/27/855f823c6d03844599493065fe6128070150f623bd009eb1cb6c5aa9f7b3/pypdf-7.3.1-py3-none-any.whl", hash = "sha256:2068a8b29c28e498eb1c1fe531c53ef8f9be323252cb42fb9b3d1d3190ea91c3", size = 437077, upload-time = "2026-12-08T10:34:00.251Z" },
 ]
 
 [[package]]

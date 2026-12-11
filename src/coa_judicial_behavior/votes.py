@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import dataclasses
 import pathlib
+import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -428,7 +429,7 @@ def _panel_nids(data: pd.DataFrame) -> list[set[int]]:
     """Returns the numbers of the judges of each case's panel.
 
     Args:
-        data: the cases, with the "judge1_nid", "judge2_nid", ... columns
+        data: the cases, with the "judge_nid1", "judge_nid2", ... columns
             that `code_panels` makes, if it was applied.
 
     Returns:
@@ -437,8 +438,7 @@ def _panel_nids(data: pd.DataFrame) -> list[set[int]]:
 
     """
     columns = [
-        c for c in data.columns
-        if str(c).startswith('judge') and str(c).endswith('_nid')]
+        c for c in data.columns if re.fullmatch(r'judge_nid\d+', str(c))]
     if not columns:
         return [set() for _ in range(len(data))]
     numbers = data[columns].apply(pd.to_numeric, errors = 'coerce')

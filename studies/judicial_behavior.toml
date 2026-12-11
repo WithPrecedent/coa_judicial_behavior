@@ -53,15 +53,16 @@ output_folder = "results"
 judges_workers = "wrangler, scorer, selector, explorer, inference, analyst, critic, artist"
 
 [wrangler]
-techniques = "load_court_listener, drop_missing, filter_rows, review_votes"
+techniques = "download_courtlistener, drop_missing, filter_rows, review_votes"
 
-[load_court_listener_parameters]
-source = "court_listener"
-download = "bulk"
+# The opinions are extracted from CourtListener's bulk data into
+# "data/courtlistener" (cases saved before are not extracted again).
+[download_courtlistener_parameters]
+method = "bulk"
 # The twelve regional circuits. The studies left out the D.C. Circuit, whose
 # docket is mostly agency review; add "and court_num != 12" to the query of
 # filter_rows to do the same.
-courts = "federal_circuits"
+courts = "federal_geographic_circuits"
 start_date = "2008-01-01"
 # courtpy's federal rules, whose "review" rules find the district judge,
 # the origin of the appeal, and immigration review.
@@ -69,10 +70,11 @@ rulebooks = "federal"
 workers = 8
 # courtpy's coders find the parties, whether each case is criminal, and
 # whether the decision reversed. "code_panels" finds each panel's judges in
-# the roster and "add_politics" adds the party of the president.
+# the roster and "add_executive" adds the president and the president's
+# party.
 # This project's "code_district_judge" finds the district judge in the
 # roster, and "code_review" sorts each case by its standard of review.
-coders = "code_parties, code_case_type, code_outcome, code_panels, add_politics, code_district_judge, code_review"
+coders = "code_parties, code_case_type, code_outcome, code_panels, add_executive, code_district_judge, code_review"
 # Parquet keeps the lists of names and the types of the columns.
 save = "appeals.parquet"
 reuse = true
@@ -148,8 +150,8 @@ columns = [
     "judge_public_defender", "judge_law_professor", "judge_state_judge",
     "judge_justice_department",
 ]
-# The party of the president ("politics_president_party") is left out: it is
-# the same in every vote of a year, so the fixed effect of the year in
+# The president's party ("executive_ideology") is left out: it is the same
+# in nearly every vote of a year, so the fixed effect of the year in
 # "inference" holds it.
 
 [explorer]
