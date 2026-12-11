@@ -25,6 +25,8 @@ soon as coa_judicial_behavior is imported, use it:
   regressions of each outcome on each measure, among the held-out votes.
 
 Contents:
+    CompleteCaseFixest: fits amos's "fixest" to the votes that have every
+        variable it uses.
     PREDICTORS: the variables that `add_predictors` adds, with what each
         means.
     ScoreJudges: scores the judges and adds the predictors to the votes.
@@ -39,7 +41,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar
 
 import amos
 import numpy as np
@@ -76,6 +78,72 @@ _SCORES: tuple[str, ...] = (
     'ideology', 'ideological', 'activism', 'partisanship', 'independence')
 _CIVIL_RIGHTS: tuple[str, ...] = (
     'civil_titlevii', 'civil_sec1983', 'civil_ada')
+
+
+@dataclasses.dataclass
+class CompleteCaseFixest(amos.models.Fixest):
+    """Fits amos's "fixest" to the votes that have every variable it uses.
+
+    The probit models of the studies were fitted to the votes that had all
+    of their variables. Many votes lack some (an appeal from an agency has
+    no district judge, and the district judge of some appeals is not
+    found), and "fixest" fits no data with missing values. This technique
+    fits it to the votes that have every feature, the label, and the
+    columns of the fixed effects and clusters, and then gives the dataset
+    back all of its votes, so later techniques (such as the analyst's,
+    which imputes missing values) see every vote. It takes the parameters
+    of "fixest", and its coefficients are in the table
+    "complete_case_fixest_coefficients". The table
+    "complete_case_fixest_rows" has the number of votes used and left out.
+
+    """
+
+    needs: ClassVar[tuple[str, ...]] = (
+        'numeric_features', 'more_rows_than_features')
+
+    """ Public Methods """
+
+    def apply(
+        self,
+        item: amos.Dataset,
+        search: str | None = None,
+        cv: int = 5,
+        n_iter: int = 10,
+        scoring: str | None = None,
+        **kwargs: Any) -> amos.Dataset:
+        """Fits the model to the votes that have every variable it uses.
+
+        Args:
+            item: the dataset of votes.
+            search: how to search the model's parameters, as "fixest" takes
+                it. Defaults to `None` (no search).
+            cv: folds of a search. Defaults to 5.
+            n_iter: draws of a random search. Defaults to 10.
+            scoring: the score of a search. Defaults to `None`.
+            **kwargs: the other parameters of "fixest", such as
+                "fixed_effects".
+
+        Returns:
+            The dataset, with all of its votes, the fitted model, and its
+                tables.
+
+        """
+        data = item.data
+        used = [
+            *item.features, *self._extra_columns(item, kwargs),
+            *([item.label] if item.has_label else [])]
+        complete = data.dropna(subset = list(dict.fromkeys(used)))
+        item.replace(complete)
+        try:
+            result = super().apply(
+                item, search = search, cv = cv, n_iter = n_iter,
+                scoring = scoring, **kwargs)
+        finally:
+            item.replace(data)
+        result.tables[f'{self.name}_rows'] = pd.DataFrame({
+            'votes': [len(complete)],
+            'left_out': [len(data) - len(complete)]})
+        return result
 
 
 @dataclasses.dataclass

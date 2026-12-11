@@ -6,6 +6,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+* The study's probit model (the "inference" worker) is the new
+  `complete_case_fixest`, which fits amos's "fixest" to the votes that have
+  every variable it uses, as the studies' models were fitted, and gives the
+  dataset back every vote for the analyst (which imputes missing values).
+  "fixest" alone stopped the study on real data, where an appeal from an
+  agency has no district judge and the district judge of some appeals is
+  not found. Its coefficients are in "complete_case_fixest_coefficients",
+  and the votes it used and left out in "complete_case_fixest_rows".
 * **Breaking:** `method = "expected"` is a new way to score ideology, and the
   default of `score_judges`, the "score_judges" technique, the `scores`
   command, and the study. Each agreement is worth 1 with a Republican

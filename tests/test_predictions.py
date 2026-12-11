@@ -90,3 +90,23 @@ def test_validate(simulation: Simulation, scored: pd.DataFrame) -> None:
     assert np.isnan(rows.loc[('dissent', 'abs_jcs'), 'coefficient'])
     only = predictions.validate(added, tests = ['dissent'])
     assert set(only['test']) == {'dissent'}
+
+
+def test_complete_case_fixest() -> None:
+    # A probit with a fixed effect for each court, fitted to the votes that
+    # have every variable, which gives back every vote.
+    rng = np.random.default_rng(3)
+    data = pd.DataFrame({
+        'pressure': rng.normal(size = 400),
+        'court_num': rng.integers(1, 4, size = 400),
+        'vote_reversal': rng.random(400) < 0.3})
+    data.loc[data.index[:40], 'pressure'] = np.nan
+    item = amos.Dataset.create(data, label = 'vote_reversal')
+    technique = predictions.CompleteCaseFixest()
+    result = technique.apply(
+        item, fixed_effects = ['court_num'], family = 'probit')
+    assert len(result.data) == 400
+    assert result.data['pressure'].isna().sum() == 40
+    rows = result.tables['complete_case_fixest_rows']
+    assert rows.iloc[0].tolist() == [360, 40]
+    assert 'pressure' in result.tables['complete_case_fixest_coefficients'].index

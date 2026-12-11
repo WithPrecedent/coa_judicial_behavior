@@ -77,9 +77,11 @@ def test_judicial_behavior_study(
     assert {'dissent', 'partisan_reversal', 'civil_rights'} <= set(
         tests['test'])
     assert {
-        'summarize', 'fixest_coefficients', 'analyst_comparison',
+        'summarize', 'complete_case_fixest_coefficients',
+        'complete_case_fixest_rows', 'analyst_comparison',
         'scorecard', 'permutation_importance'} <= set(tables)
-    assert 'judge_activism' in tables['fixest_coefficients'].index
+    assert 'judge_activism' in tables[
+        'complete_case_fixest_coefficients'].index
     assert 'roc_curve' in result.figures
     assert 0 <= result.metrics['roc_auc'] <= 1
     folder = project.export()

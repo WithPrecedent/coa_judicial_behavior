@@ -165,11 +165,14 @@ columns = [
 techniques = "summarize, label_balance"
 
 # A probit model of whether the judge voted to reverse, with a fixed effect
-# for each circuit and each year.
+# for each circuit and each year, fitted to the votes that have every
+# variable (as the studies' models were): an appeal from an agency has no
+# district judge, and the district judge of some appeals is not found. The
+# analyst, which imputes missing values, still sees every vote.
 [inference]
-techniques = "fixest"
+techniques = "complete_case_fixest"
 
-[fixest_parameters]
+[complete_case_fixest_parameters]
 fixed_effects = ["court_num", "year"]
 family = "probit"
 
