@@ -53,7 +53,7 @@ output_folder = "results"
 judges_workers = "wrangler, scorer, selector, explorer, inference, analyst, critic, artist"
 
 [wrangler]
-techniques = "download_courtlistener, drop_missing, filter_rows, review_votes"
+techniques = "download_courtlistener, drop_duplicate_decisions, drop_missing, filter_rows, review_votes"
 
 # The opinions are extracted from CourtListener's bulk data into
 # "data/courtlistener" (cases saved before are not extracted again).
@@ -71,17 +71,24 @@ workers = 8
 # courtpy's coders find the parties, whether each case is criminal, and
 # whether the decision reversed. "code_panels" finds each panel's judges in
 # the roster and "add_executive" adds the president and the president's
-# party. "add_district_docket" finds each appeal's district docket in
+# party. "add_idb_district" fills in the court below and its docket number
+# from the Federal Judicial Center's Integrated Database (in courtpy's data
+# folder) where the opinion gives none, as many opinions from before 2018
+# do not. "add_district_docket" finds each appeal's district docket in
 # CourtListener's bulk file of dockets (which the download keeps), with its
 # judge and the judge whose initials end its number, since many opinions
 # give the district court's docket number but not its judge.
 # This project's "code_district_judge" finds the district judge in the
 # roster (from the opinion's names, and then the docket's judges), and
 # "code_review" sorts each case by its standard of review.
-coders = "code_parties, code_case_type, code_outcome, code_panels, add_executive, add_district_docket, code_district_judge, code_review"
+coders = "code_parties, code_case_type, code_outcome, code_panels, add_executive, add_idb_district, add_district_docket, code_district_judge, code_review"
 # Parquet keeps the lists of names and the types of the columns.
 save = "appeals.parquet"
 reuse = true
+
+# CourtListener has some decisions twice (the court's own text and a copy
+# from another source), whose votes would count twice. The copy that tells
+# the most about the decision is kept.
 
 [drop_missing_parameters]
 columns = ["outcome_reversal", "court_num", "year"]

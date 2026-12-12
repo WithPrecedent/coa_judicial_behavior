@@ -6,6 +6,21 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+* `add_idb_district` (new) fills in the court below and its docket number
+  from the Federal Judicial Center's Integrated Database where the opinion
+  gives none, before courtpy's `add_district_docket` finds the docket's
+  judge. Many opinions in CourtListener from before 2018 come from sources
+  without the opinion's opening. In the studied appeals of 2010 to 2026,
+  the district judge's party was found for 69%, up from 43%: for 53% to
+  62% of each year's appeals from 2010 to 2017 (up from 12% to 17%) and 77%
+  to 89% from 2018 on (up from 58% to 82%). The study adds it to its
+  coders, and its probit model now fits 338,695 of the 513,944 votes (66%,
+  up from 40%).
+* `drop_duplicate_decisions` (new) keeps one copy of each decision (a
+  court's ruling on a docket on a day), the one that tells the most about
+  it. CourtListener has about 11,500 of the 352,343 decisions of 2010 to
+  2026 more than once (the court's own text and a copy from another
+  source), whose votes counted twice. The study's wrangler applies it.
 * The study's probit model (the "inference" worker) is the new
   `complete_case_fixest`, which fits amos's "fixest" to the votes that have
   every variable it uses, as the studies' models were fitted, and gives the

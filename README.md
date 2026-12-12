@@ -109,6 +109,8 @@ build the votes:
 
 | Technique | Adds |
 | --- | --- |
+| `add_idb_district` | The court below and its docket number from the Federal Judicial Center's Integrated Database (through courtpy's `add_idb`), where the opinion gives none (`lower_from_idb`), as many opinions in CourtListener from before 2018 do not. |
+| `drop_duplicate_decisions` | One copy of each decision (a court's ruling on a docket on a day), the one that tells the most about it, since CourtListener has some decisions twice. |
 | `code_district_judge` | The district judge, found among the district judges of the case's circuit who were serving that year (`district_judge`, `district_judge_nid`), with the party of the appointing president (`district_party`) and Judicial Common Space score (`district_jcs`). It tries the names that the opinion gives, and then, if courtpy's `add_district_docket` came first, the judge whose initials end the district docket number and the judge that CourtListener's district docket names. |
 | `code_review` | `review_standard`, `review_deferential`, `review_de_novo`, `review_has_standard`, `review_excluded` (habeas corpus and immigration), and `review_of_district`. |
 | `review_votes` | courtpy's table of votes (one row for each judge on each case, with `vote_reversal`, `judge_dissented`, `judge_concurred`, `judge_author`, and each judge's attributes), with the super-panel: `copanel`, `alignment`, `colleagues_republican`, `district_opposed`, and `panel_unanimous`. |

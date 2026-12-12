@@ -30,6 +30,8 @@ library as soon as coa_judicial_behavior is imported, then put it together:
   the district judge (the "alignment", such as "RR-D").
 
 Contents:
+    AddIdbDistrict: fills in the court below and its docket number from the
+        Integrated Database where the opinion gives none.
     CodeDistrictJudge: finds the district judge whose judgment each case
         reviews.
     CodeReview: sorts each case by its standard of review and marks the
@@ -37,11 +39,20 @@ Contents:
     DISTRICT_NAMES: the columns of names of the district judge, in the order
         they are tried.
     DEFERENTIAL: the flags of the deferential standards of review.
+    DropDuplicateDecisions: keeps one copy of each decision, the one that
+        tells the most about it.
     NON_DEFERENTIAL: the flags of the nondeferential standards of review.
     ReviewVotes: makes the table of votes.
     STANDARDS: the categories of the standard of review.
     describe_panels: adds the super-panel of each vote to a table of votes.
+    fill_from_idb: fills in the court below and its docket number from the
+        Integrated Database's district court and docket of each case.
     vote_table: returns the table of votes.
+    _DECISION_KEYS: the columns that identify a decision.
+    _IDB_COLUMNS: the Integrated Database's columns that `AddIdbDistrict`
+        reads.
+    _IDB_PREFIX: what `AddIdbDistrict` puts before the database's columns
+        while it reads them.
 
 """
 
@@ -50,13 +61,14 @@ from __future__ import annotations
 import dataclasses
 import pathlib
 import re
+import warnings
 from collections.abc import Sequence
 from typing import Any
 
 import amos
 import numpy as np
 import pandas as pd
-from courtpy import cases, judges, utilities
+from courtpy import cases, courts, fjc_idb, judges, utilities
 
 DEFERENTIAL: tuple[str, ...] = (
     'standard_clear_error', 'standard_abuse_disc', 'standard_arb_cap',
@@ -77,6 +89,11 @@ _EXCLUDED: tuple[str, ...] = (
     'civil_habeas', 'civil_aedpa', 'civil_ina', 'civil_asylum',
     'review_immigration')
 _DISTRICT_COURT: str = 'U.S. District Court'
+# A decision is a court's ruling on a docket on a day. CourtListener can have
+# it twice, from the court's own text and from another source.
+_DECISION_KEYS: tuple[str, ...] = ('court_num', 'docket_number', 'date_filed')
+_IDB_COLUMNS: tuple[str, ...] = ('district_of_origin', 'district_docket')
+_IDB_PREFIX: str = '_idb_'
 _PARTY_LETTERS: dict[int, str] = {-1: 'D', 1: 'R'}
 
 
@@ -265,6 +282,130 @@ class CodeDistrictJudge(amos.Munger):
 
 
 @dataclasses.dataclass
+class AddIdbDistrict(amos.Munger):
+    """Fills in the court below and its docket number from the IDB.
+
+    Many opinions that CourtListener has from before 2018 come from sources
+    without the opinion's opening, which names the court appealed from, its
+    docket number, and its judge, so the rules find none of them. The
+    Federal Judicial Center's Integrated Database has the district court and
+    docket number of every appeal from a district court. Each case is
+    matched to its appeal there by courtpy's `add_idb`, and
+    `fill_from_idb` fills in what the opinion does not give, so that
+    courtpy's `add_district_docket` (which must come after) can find the
+    judge of the district docket. It reads the database's yearly files in
+    courtpy's data folder and, unless "download" is true, downloads none: if
+    there are none, it warns and fills in nothing. It takes:
+
+    | Parameter | Meaning |
+    | --- | --- |
+    | `source` | The database's table of appeals, or the path of a file of it, as `add_idb` takes it. Without it, the yearly files are read. |
+    | `download` | Whether to download the yearly files that are missing. It is false unless set. |
+
+    """
+
+    def munge(
+        self,
+        data: pd.DataFrame,
+        source: Any = None,
+        download: Any = False,
+        **kwargs: Any) -> pd.DataFrame:
+        """Fills in the court below and its docket number from the database.
+
+        Args:
+            data: the parsed cases.
+            source: the database's table of appeals, or the path of a file
+                of it. Defaults to `None`, in which case the yearly files are
+                read.
+            download: whether to download the yearly files that are missing.
+                Defaults to `False`.
+            **kwargs: not used.
+
+        Returns:
+            The cases, with the court below and its docket number filled in
+                and "lower_from_idb" (whether either was).
+
+        """
+        used = [
+            c for c in (
+                'court_num', 'court', 'docket_numbers', 'docket_number',
+                'date_filed', 'year')
+            if c in data.columns]
+        try:
+            merged = fjc_idb.AddIdb().apply(
+                amos.Dataset.create(data[used].copy()),
+                source = source, columns = list(_IDB_COLUMNS),
+                prefix = _IDB_PREFIX, download = utilities.to_bool(download))
+        except FileNotFoundError as error:
+            warnings.warn(
+                f'{self.name!r} found no files of the Integrated Database, '
+                f'so it filled in nothing: {error}', stacklevel = 2)
+            data['lower_from_idb'] = False
+            return data
+        found = merged.data
+        return fill_from_idb(
+            data, found[f'{_IDB_PREFIX}district_of_origin'],
+            found[f'{_IDB_PREFIX}district_docket'])
+
+
+@dataclasses.dataclass
+class DropDuplicateDecisions(amos.Cleaner):
+    """Keeps one copy of each decision, the one that tells the most about it.
+
+    CourtListener has some decisions twice (the court's own text and a copy
+    from another source, which may lack the opinion's opening), and their
+    votes would count twice. A decision is a court's ruling on a docket on a
+    day ("court_num", "docket_number", and "date_filed"). The copy kept is
+    the first of these that has the most: the district judge's party, an
+    appeal found to be from a district court, the court below, and the most
+    words. A case without one of them (such as a case with no docket
+    number) is kept, since it cannot be told apart from others.
+
+    """
+
+    def clean(
+        self,
+        data: pd.DataFrame,
+        columns: Sequence[str] | str | None = None,
+        **kwargs: Any) -> pd.DataFrame:
+        """Returns the cases with one copy of each decision.
+
+        Args:
+            data: the cases.
+            columns: the columns that identify a decision. Defaults to
+                `None`, for "court_num", "docket_number", and "date_filed".
+            **kwargs: not used.
+
+        Raises:
+            KeyError: if the cases lack one of `columns`.
+
+        Returns:
+            The cases, in their order, without the other copies.
+
+        """
+        keys = utilities.listify(columns) or list(_DECISION_KEYS)
+        missing = [c for c in keys if c not in data.columns]
+        if missing:
+            message = f'{self.name!r} needs the columns {missing}'
+            raise KeyError(message)
+        rank = pd.DataFrame({
+            'party': _known(data, 'district_party'),
+            'district': cases.column_as_flags(data, 'review_district'),
+            'court': _known(data, 'lower_court_name'),
+            'words': pd.to_numeric(
+                data['word_count'], errors = 'coerce').fillna(0)
+            if 'word_count' in data.columns else 0.0}, index = data.index)
+        order = rank.sort_values(
+            ['party', 'district', 'court', 'words'], ascending = False,
+            kind = 'stable').index
+        identified = data[keys].notna().all(axis = 1)
+        ranked = data.loc[order]
+        ranked = ranked[identified.loc[order].to_numpy()]
+        kept = ranked.drop_duplicates(keys, keep = 'first').index
+        return data[data.index.isin(kept) | ~identified.to_numpy()]
+
+
+@dataclasses.dataclass
 class ReviewVotes(amos.Shaper):
     """Makes the table of votes, with one row for each judge on each case.
 
@@ -379,6 +520,69 @@ def vote_table(
     return describe_panels(votes)
 
 
+def fill_from_idb(
+    data: pd.DataFrame,
+    origins: pd.Series,
+    dockets: pd.Series) -> pd.DataFrame:
+    """Fills in the court below and its docket number from the IDB.
+
+    A case whose opinion gives no court below ("lower_court_name") gets the
+    district court that the Integrated Database names (and its number,
+    "lower_court_num"). A case whose opinion gives no docket number there
+    ("lower_docket") gets the database's, written as a docket number of the
+    case's type ("10-cr-01870" for a criminal case), if its court below is
+    the database's. The database's docket numbers are the year's two digits
+    and five of the number, as CourtListener's cores of district docket
+    numbers are.
+
+    Args:
+        data: the cases.
+        origins: the database's name of each case's district court (such
+            as "District of Utah"), in the order of `data`.
+        dockets: the database's docket number of each case in that court
+            (such as "1001870"), in the order of `data`.
+
+    Returns:
+        The cases, with the court below and its docket number filled in and
+            "lower_from_idb" (whether either was).
+
+    """
+    table = courts.court_table()
+    numbers = dict(zip(
+        table['court'].astype(str), table['court_num'], strict = True))
+    named = [_idb_court(origin) for origin in origins]
+    court = [name if name in numbers else None for name in named]
+    criminal = cases.column_as_flags(data, 'type_criminal').to_numpy()
+    docket = [
+        _idb_docket(value, 'cr' if is_criminal else 'cv')
+        for value, is_criminal in zip(dockets, criminal, strict = True)]
+    lower = (
+        data['lower_court_name'].astype(object).tolist()
+        if 'lower_court_name' in data.columns else [None] * len(data))
+    given = (
+        data['lower_docket'].astype(object).tolist()
+        if 'lower_docket' in data.columns else [None] * len(data))
+    new_court, new_docket, filled = [], [], []
+    for old, idb, old_docket, idb_docket in zip(
+            lower, court, given, docket, strict = True):
+        has_court = isinstance(old, str) and bool(old)
+        chosen = old if has_court else idb
+        use_docket = (
+            not (isinstance(old_docket, str) and old_docket)
+            and idb_docket is not None and idb is not None
+            and chosen == idb)
+        new_court.append(chosen)
+        new_docket.append(idb_docket if use_docket else old_docket)
+        filled.append((not has_court and idb is not None) or use_docket)
+    data['lower_court_name'] = pd.array(new_court, dtype = object)
+    data['lower_court_num'] = pd.array(
+        [numbers.get(c) if isinstance(c, str) else None for c in new_court],
+        dtype = 'Int64')
+    data['lower_docket'] = pd.array(new_docket, dtype = object)
+    data['lower_from_idb'] = filled
+    return data
+
+
 """ Private Functions """
 
 
@@ -442,6 +646,61 @@ def _district_judge(
             **{a: pd.to_numeric(values[a], errors = 'coerce')
                for a in attributes}}
     return empty
+
+
+def _idb_court(origin: Any) -> str | None:
+    """Returns courtpy's name for a district that the IDB names.
+
+    Args:
+        origin: the database's name, such as "District of Utah".
+
+    Returns:
+        courtpy's name, such as "district_of_utah", or `None`.
+
+    """
+    if not isinstance(origin, str) or not origin.strip():
+        return None
+    return re.sub(r'[^a-z]+', '_', origin.lower()).strip('_')
+
+
+def _idb_docket(value: Any, kind: str) -> str | None:
+    """Returns the IDB's district docket number as a docket number.
+
+    Args:
+        value: the database's number, the year's two digits and five of the
+            number (such as "1001870" or 1001870).
+        kind: the type of case, "cr" or "cv".
+
+    Returns:
+        The docket number, such as "10-cr-01870", or `None`.
+
+    """
+    if value is None or (isinstance(value, float) and np.isnan(value)):
+        return None
+    text = str(value).strip()
+    if re.fullmatch(r'\d+\.0', text):
+        text = text[:-2]
+    if not re.fullmatch(r'\d{6,7}', text):
+        return None
+    text = text.zfill(7)
+    return f'{text[:2]}-{kind}-{text[2:]}'
+
+
+def _known(data: pd.DataFrame, column: str) -> pd.Series:
+    """Returns whether each row has a value in a column.
+
+    Args:
+        data: the rows.
+        column: the column.
+
+    Returns:
+        Whether each row has a value, which is false for every row if
+            `data` lacks the column.
+
+    """
+    if column not in data.columns:
+        return pd.Series(False, index = data.index)
+    return data[column].notna()
 
 
 def _panel_nids(data: pd.DataFrame) -> list[set[int]]:

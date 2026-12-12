@@ -47,10 +47,11 @@ def test_judicial_behavior_study(
     result = project.result
     assert result.label == 'vote_reversal'
     techniques = [entry['technique'] for entry in result.history]
-    assert techniques[:9] == [
+    assert techniques[:10] == [
         'load_courtlistener', 'code_parties', 'code_case_type',
-        'code_outcome', 'code_panels', 'add_executive', 'add_district_docket',
-        'code_district_judge', 'code_review']
+        'code_outcome', 'code_panels', 'add_executive', 'add_idb_district',
+        'add_district_docket', 'code_district_judge', 'code_review']
+    assert 'drop_duplicate_decisions' in techniques
     assert {'review_votes', 'score_judges', 'validate_scores'} <= set(
         techniques)
     assert (tmp_path / 'data' / 'appeals.parquet').is_file()

@@ -158,3 +158,49 @@ def test_describe_panels() -> None:
     assert described['district_opposed'].tolist()[:3] == [True, True, False]
     assert pd.isna(described['district_opposed'][4])
     assert described['panel_unanimous'].tolist() == [False] * 3 + [True] * 3
+
+
+def test_fill_from_idb() -> None:
+    cases = pd.DataFrame({
+        # 0: the opinion gives nothing; 1: the opinion gives another court,
+        # whose docket the database's number is not; 2: the opinion gives
+        # both; 3: the database has nothing.
+        'lower_court_name': [None, 'district_of_utah', 'district_of_utah', None],
+        'lower_docket': [None, None, '2:19-cv-00123', None],
+        'type_criminal': [True, False, False, False]})
+    filled = votes.fill_from_idb(
+        cases,
+        pd.Series(['Middle District of Florida', 'District of Colorado', 'District of Utah', None]),
+        pd.Series(['1001870', '1900123', 1900999.0, None]))
+    assert filled['lower_court_name'].tolist()[:3] == [
+        'middle_district_of_florida', 'district_of_utah', 'district_of_utah']
+    assert filled['lower_docket'].tolist()[::2] == ['10-cr-01870', '2:19-cv-00123']
+    assert filled['lower_court_name'].isna().tolist() == [False, False, False, True]
+    assert filled['lower_docket'].isna().tolist() == [False, True, False, True]
+    assert filled['lower_from_idb'].tolist() == [True, False, False, False]
+    assert pd.notna(filled['lower_court_num'][0]) and pd.isna(filled['lower_court_num'][3])
+
+
+def test_add_idb_district_without_files() -> None:
+    cases = pd.DataFrame({
+        'court_num': [1], 'docket_number': ['14-0001'],
+        'date_filed': ['2015-06-15'], 'type_criminal': [False]})
+    with pytest.warns(UserWarning, match = 'Integrated Database'):
+        coded = votes.AddIdbDistrict().munge(cases.copy())
+    assert coded['lower_from_idb'].tolist() == [False]
+
+
+def test_drop_duplicate_decisions() -> None:
+    cases = pd.DataFrame({
+        'court_num': [1, 1, 1, 2, 1, 1],
+        'docket_number': ['08-1399', '08-1399', '08-2444', '08-1399', None, None],
+        'date_filed': ['2010-02-24'] * 6,
+        'district_party': [np.nan, 1.0, np.nan, np.nan, np.nan, np.nan],
+        'word_count': [900, 100, 50, 50, 10, 10]},
+        index = pd.Index(list('abcdef'), name = 'case_id'))
+    kept = votes.DropDuplicateDecisions().clean(cases)
+    # The copy with the district judge's party, in the cases' order, and the
+    # cases without a docket number, which cannot be told apart.
+    assert kept.index.tolist() == ['b', 'c', 'd', 'e', 'f']
+    with pytest.raises(KeyError, match = 'docket_number'):
+        votes.DropDuplicateDecisions().clean(cases.drop(columns = 'docket_number'))
