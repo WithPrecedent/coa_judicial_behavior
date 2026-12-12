@@ -6,6 +6,12 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+* With `method = "expected"`, the raw Ideology Score is the judge's points
+  of agreement less the expected points, divided by the judge's number of
+  opinions, so that it is a rate and not a count: a judge with twice the
+  opinions, voting the same way, has the same score. The points are summed
+  over all of the judge's interactions rather than averaged by level and
+  case type.
 * `add_idb_district` (new) fills in the court below and its docket number
   from the Federal Judicial Center's Integrated Database where the opinion
   gives none, before courtpy's `add_district_docket` finds the docket's

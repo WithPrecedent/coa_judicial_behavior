@@ -52,13 +52,13 @@ on the standard of review, the super-panel (the parties of the copanelists
 and the district judge), the issues of the case, the judge's own readiness
 to reverse or disagree, and the circuit:
 
-    Ideology Deviation = sum over levels l of d(l) / (d(panel) + d(district))
-        * sum over t of share(t) * mean over the judge's interactions of
-        party * (Agree - ExpectedAgree)
+    Ideology Deviation = (sum over the judge's interactions with
+        copanelists and district judges of party * (Agree - ExpectedAgree))
+        / the judge's number of opinions
 
-where `d(l)` is the rate of disagreement among all judges at each level.
-The baseline removes the effect of sitting with, and reviewing, more judges
-of one party than of the other.
+so the score is a rate per opinion, not a count. The baseline removes the
+effect of sitting with, and reviewing, more judges of one party than of the
+other, and the expected rates hold the case type and standard of review.
 
 **Activism** is the difference between how often a judge reversed under
 deferential standards of review and under de novo review. The de novo rate
@@ -128,7 +128,7 @@ Ideology Score above and the circuit adjustment:
 
 | Choice | "original" | "typology" | "expected" |
 | --- | --- | --- | --- |
-| Raw Ideology Score | Panel and District Scores added (2010). | Panel and District Scores weighted by the rate of disagreement at each level. | Points of agreement less the points that the expected rates give, with the levels weighted by the rate of disagreement. |
+| Raw Ideology Score | Panel and District Scores added (2010). | Panel and District Scores weighted by the rate of disagreement at each level. | Points of agreement less the points that the expected rates give, per opinion. |
 | Zero of the Ideology Score | The judge whose rank is the number of Democratic appointees (2010). | Equal agreement with both parties (no shift). | No departure from the expected rates (no shift). |
 | Super-panel effects | Ideology and partisanship. | Ideology, activism, and partisanship. | Ideology (in the expected rates), activism, and partisanship. |
 | Circuit adjustment | Per judge for ideology and activism (2010, 2011), per vote for partisanship (2012). | Per vote for all three. | The full differential, by the judge's share of votes in each circuit, for all three. |
@@ -382,7 +382,7 @@ def _score(
         *,
         expected: bool = False) -> pd.DataFrame:
         if method == 'expected':
-            return _ideology_points(v, p, context, expected = expected)
+            return _ideology_points(v, p, expected = expected)
         return _ideology(v, p, context, method, expected = expected)
 
     def ideology(v: pd.DataFrame, p: pd.DataFrame) -> pd.Series:
@@ -567,81 +567,48 @@ def _ideology(
 def _ideology_points(
     votes: pd.DataFrame,
     pairs: pd.DataFrame,
-    context: _Context,
     *,
     expected: bool = False) -> pd.DataFrame:
-    """Returns each judge's points of agreement for the "expected" method.
+    """Returns each judge's points of agreement per opinion ("expected").
 
     Each agreement with a judge appointed by a Republican is worth 1 and
     each with a judge appointed by a Democrat -1: with a copanelist, by
-    voting the same way, and with the district judge, by affirming. Each
-    level's points are a rate per interaction, computed for criminal and
-    civil cases separately and weighted by the average judge's shares of
-    them. The two levels are weighted by how often judges disagree at each,
-    as in the "typology" method.
+    voting the same way, and with the district judge, by affirming. A
+    judge's points at each level are summed over the judge's opinions and
+    divided by the number of them, so the score is a rate per opinion, not
+    a count. The case type, the standard of review, and the parties of the
+    other judges are in the expected rates (see `_add_expected_rates`),
+    which the observed points are compared with.
 
     Args:
         votes: the votes to score, with "unit" and "model_affirmed".
         pairs: the pairs of votes and copanelists, with "model_agree".
-        context: what the judges are compared with.
         expected: whether to score the points that the judge's expected
-            rates of agreement give (see `_add_expected_rates`) instead of
-            the judge's agreements. Defaults to `False`.
+            rates of agreement give instead of the judge's agreements.
+            Defaults to `False`.
 
     Returns:
         A table with a row for each judge (or "unit") and the columns
-            "panel", "district", and "raw".
+            "panel" and "district" (each level's points per opinion) and
+            "raw" (both levels' points per opinion).
 
     """
+    opinions = votes['unit'].value_counts()
     units = pd.Index(votes['unit'].unique())
     together = _paired(pairs, votes)
     value = 'model_agree' if expected else 'agree'
-    panel = _mixed_mean(
-        together.assign(
-            points = together['colleague_party'] * together[value]),
-        context, units)
+    panel = (together['colleague_party'] * together[value]).groupby(
+        together['unit']).sum().reindex(units, fill_value = 0.0)
     reviewed = votes[
         votes['district_party'].notna() & votes['affirmed'].notna()]
     value = 'model_affirmed' if expected else 'affirmed'
-    district = _mixed_mean(
-        reviewed.assign(
-            points = reviewed['district_party'] * reviewed[value]),
-        context, units)
-    levels = context.panel_disagreement + context.district_disagreement
-    raw = (
-        (context.panel_disagreement * panel
-         + context.district_disagreement * district) / levels
-        if levels > 0 else panel + district)
-    return pd.DataFrame({'panel': panel, 'district': district, 'raw': raw})
-
-
-def _mixed_mean(
-    frame: pd.DataFrame,
-    context: _Context,
-    units: pd.Index) -> pd.Series:
-    """Returns each judge's mean points, weighted by the average case mix.
-
-    A judge with no interactions in criminal (or civil) cases gets the
-    judge's mean in all cases for them, and a judge with none at all gets 0.
-
-    Args:
-        frame: the interactions, with "unit", "criminal", and "points".
-        context: what the judges are compared with.
-        units: the judges (or "units") to return.
-
-    Returns:
-        The weighted mean of each judge.
-
-    """
-    total = pd.Series(0.0, index = units)
-    if frame.empty:
-        return total
-    pooled = frame.groupby('unit')['points'].mean().reindex(units)
-    by_type = frame.groupby(['unit', 'criminal'])['points'].mean()
-    for kind in _CASE_TYPES:
-        rate = _cell(by_type, criminal = kind).reindex(units)
-        total = total + context.shares[kind] * rate.fillna(pooled).fillna(0)
-    return total
+    district = (reviewed['district_party'] * reviewed[value]).groupby(
+        reviewed['unit']).sum().reindex(units, fill_value = 0.0)
+    count = opinions.reindex(units).astype('float64')
+    panel = panel / count
+    district = district / count
+    return pd.DataFrame({
+        'panel': panel, 'district': district, 'raw': panel + district})
 
 
 def _independence(

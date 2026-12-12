@@ -71,7 +71,7 @@ parties of the presidents who appointed them (such as "RR-D").
 
 | Score | Raw score |
 | --- | --- |
-| Ideology | By default: +1 for each agreement with a Republican appointee and -1 for each with a Democratic appointee (copanelists by voting alike, district judges by affirming), less the points that the judge's expected rates of agreement give. The expected rates come from logits, for criminal and civil cases separately, on the standard of review, the super-panel, the issues, the judge, and the circuit. With `"typology"` or `"original"`: the Panel Score (rate of agreement with Republican-appointed copanelists less the rate with Democratic-appointed ones) and the District Score (the same for affirmances, weighting each standard of review by the inverse of its rate of reversal). |
+| Ideology | By default: +1 for each agreement with a Republican appointee and -1 for each with a Democratic appointee (copanelists by voting alike, district judges by affirming), less the points that the judge's expected rates of agreement give, divided by the judge's number of opinions so that it is a rate. The expected rates come from logits, for criminal and civil cases separately, on the standard of review, the super-panel, the issues, the judge, and the circuit. With `"typology"` or `"original"`: the Panel Score (rate of agreement with Republican-appointed copanelists less the rate with Democratic-appointed ones) and the District Score (the same for affirmances, weighting each standard of review by the inverse of its rate of reversal). |
 | Activism | Reversal rate under deferential standards less the reversal rate under de novo review. |
 | Partisanship | (Deferential reversal rate of district judges of the other party less that of the judge's own party) less (the same under nondeferential review). |
 | Independence | Rate of dissents plus rate of concurrences (the judge's own, and those against the judge's opinions) less the rates that a regression on the judge's distance from the circuit's mean ideology predicts. |
@@ -144,7 +144,7 @@ that need the district judge.
 | `judge_nid`, `judge`, `judge_party`, `circuit` | The judge, the party of the appointing president (-1 or 1), and the judge's home circuit. |
 | `votes`, `panel_interactions`, `district_interactions`, `interactions`, `traveling_votes`, `qualified` | How much the judge was observed, and whether the judge defines the scales (at least `minimum` interactions). |
 | `ideology`, `activism`, `partisanship`, `independence` | The four scores. `ideological` is the absolute Ideology Score. |
-| `ideology_panel`, `ideology_district`, `ideology_raw` | The Panel, District, and raw Ideology Scores (with `"expected"`, the judge's points of agreement with copanelists, with district judges, and both). |
+| `ideology_panel`, `ideology_district`, `ideology_raw` | The Panel, District, and raw Ideology Scores (with `"expected"`, the judge's points of agreement with copanelists, with district judges, and both, per opinion). |
 | `{score}_raw`, `{score}_super_panel`, `{score}_circuit`, `{score}_adjusted` | Each step of the adjustments, for ideology, activism, and partisanship. With `"expected"`, `ideology_raw` is the judge's points of agreement and `ideology_super_panel` the points that the expected rates give. |
 | `dissent_rate`, `concurrence_rate`, `expected_dissent_rate`, `expected_concurrence_rate`, `independence_raw`, `independence_log` | The steps of the Independence Score. |
 | `cluster`, `style` | The judge's judging style. |

@@ -59,13 +59,15 @@ worth 1 with a judge appointed by a Republican and -1 with one appointed by
 a Democrat: with a copanelist, by voting the same way (both in the majority,
 or both dissenting), and with the district judge, by affirming. Then
 
-    Points(l, t) = mean over the judge's interactions at level l in cases of type t of party * Agree
-    Expected(l, t) = mean over the same interactions of party * P(Agree)
-    Deviation = sum_l d(l) / (d(panel) + d(district)) * sum_t share(t) * (Points(l, t) - Expected(l, t))
+    Points = sum over the judge's interactions (copanelists and district judges) of party * Agree
+    Expected = sum over the same interactions of party * P(Agree)
+    Deviation = (Points - Expected) / the judge's number of opinions
 
+Dividing by the judge's opinions makes the score a rate, not a count: a
+judge with twice the opinions, voting the same way, has the same score.
 `P(Agree)` is the chance of the agreement from a logit, fitted to criminal
-and civil cases separately (`t`), and to the two levels (`l`) separately,
-with an effect for:
+and civil cases separately, and to the two levels (copanelists and
+district judges) separately, with an effect for:
 
 * the standard of review,
 * the super-panel from the judge's point of view (the parties of the two
@@ -81,8 +83,7 @@ with an effect for:
   mostly by the judges who travel.
 
 A weak ridge penalty (`C = 1`) keeps the effect of a judge who never
-disagreed in a cell finite. A judge with no interactions in one case type
-gets the judge's deviation in all cases for it. Because the expected points
+disagreed in a cell finite. Because the expected points
 already account for the parties of the judges that the judge happened to
 sit with and review, the deviation does not need the super-panel
 adjustment, and `{score}_super_panel` holds the expected points instead.
@@ -194,7 +195,7 @@ is 100; other judges can fall outside 0 to 100.
 
 | Choice | `method = "original"` | `method = "typology"` | `method = "expected"` |
 | --- | --- | --- | --- |
-| Raw Ideology Score | Panel + District | Weighted by the rates of disagreement | Points less expected points, weighted by the rates of disagreement |
+| Raw Ideology Score | Panel + District | Weighted by the rates of disagreement | Points less expected points, per opinion |
 | Ideology's zero | The k-th judge (k = Democratic appointees) | Equal agreement with both parties | No departure from the expected rates |
 | Super-panel adjustment | Ideology, partisanship | Ideology, activism, partisanship | Ideology (in the expected rates), activism, partisanship |
 | Circuit adjustment | Per judge (ideology, activism), per vote (partisanship) | Per vote | Full, by share of votes |
